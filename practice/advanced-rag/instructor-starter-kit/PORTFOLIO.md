@@ -30,6 +30,6 @@
   - `npm run build` 성공.
   - `pytest` 355 passed (기존 350 + 개인 스키마 백엔드 테스트 5, 임시 폴더를 저장소 밖으로 지정).
 - Preview URL (공개 가능할 때):
-  - STEP 12에서 확인 후 기입.
+  - 커밋 `8901528`(day1-ui)의 Vercel Preview가 Ready. `/api/health`는 `status=ok, mode=instructor-poc`, MOCK 질문("안전대 예방")은 HTTP 200·`mode=MOCK`·`route=prevention`·답변 보류·`sources=[]`·"표시할 검색 후보가 없습니다." 표시·임베딩/LLM 호출 0. Production(main)은 변경 없음. URL은 비공개(튜터 확인 후 기입).
 - 다음 Chapter에서 개선할 점:
   - 튜터 개발셋으로 Hit@K·근거 일치 측정, 문서를 더 적재해 검색 지표 의미 확보, LangSmith trace 연결, 보류 답변에서 미사용 근거 인용 제거, 장식 글자 분리(DROP_CAP_SPLIT) 대응.
