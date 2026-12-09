@@ -175,6 +175,14 @@ def retrieve(s: State):
     embedder = OpenAIEmbeddings(model="text-embedding-3-small", request_timeout=LIVE_TIMEOUT_EMBED_S, max_retries=0,
                                 check_embedding_ctx_length=False,
                                 http_client=counted_client(sent, "embedding", LIVE_TIMEOUT_EMBED_S))
+    from scripts import pg_backend
+    if pg_backend.enabled():  # personal-schema psycopg path (legacy Top-4 only); no Supabase REST / service_role key
+        if hybrid or rpc != "poc_match_chunks":
+            raise ValueError("RAG_DB_BACKEND=postgres supports RAG_DATA_MODE=legacy and RETRIEVAL_RPC=poc_match_chunks only")
+        vector = embedder.embed_query(s["question"])
+        rows = pg_backend.match(vector, 4)
+        return {"evidence": rows, "usage": {"embedding_calls": 1, "llm_calls": 0, "http_requests": dict(sent),
+                                            "retrieval": {"backend": "postgres", "rpc": rpc}}}
     db = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"],
                        options=SyncClientOptions(postgrest_client_retry=False, postgrest_client_timeout=LIVE_TIMEOUT_DB_S,
                                                  httpx_client=counted_client(sent, "db", LIVE_TIMEOUT_DB_S)))

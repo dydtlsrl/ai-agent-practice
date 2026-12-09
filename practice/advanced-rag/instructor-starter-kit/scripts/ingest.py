@@ -36,6 +36,7 @@ if __package__ in (None, ""):  # `python scripts/ingest.py` keeps working
 from scripts.pdf_engine import (BATCH, CHUNK_SIZE, CHUNK_STEP, MAX_PDF_BYTES, InvalidPdf,  # noqa: E402,F401
                                 classify_error, embed_and_store, page_summary, prepare, vector_problem)
 from scripts.pdf_engine import validate_pdf as _engine_validate_pdf  # noqa: E402
+from scripts import pg_backend  # noqa: E402
 from scripts.pdf_parsers import STRATEGIES  # noqa: E402
 from scripts.pdf_quality import FAIL, PASS, WARN, Thresholds  # noqa: E402,F401
 from scripts.safe_output import UnsafeOutputPath, atomic_write_text, check_output_path  # noqa: E402
@@ -149,11 +150,15 @@ def run(pdf: Path, *, approved: bool, dry_run: bool = False, strategy: str = "au
         dim = embedding_dim if embedding_dim is not None else EMBEDDING_DIM
     else:
         model, dim = embedder_factory(), embedding_dim
-    if db_factory is default_db:
-        db = default_db(client=http_client(db_counter, http_transport))
-        rep.db_http_requests = 0
+    if db_factory is default_db and pg_backend.enabled():                   # RAG_DB_BACKEND=postgres: personal schema
+        store = pg_backend.store_rows                                       # psycopg upsert, no Supabase REST client
     else:
-        db = db_factory()
+        if db_factory is default_db:
+            db = default_db(client=http_client(db_counter, http_transport))
+            rep.db_http_requests = 0
+        else:
+            db = db_factory()
+        store = lambda batch: db.table("poc_chunks").upsert(batch).execute()  # noqa: E731
 
     def counts():
         if rep.embedding_http_requests is not None:
@@ -162,7 +167,7 @@ def run(pdf: Path, *, approved: bool, dry_run: bool = False, strategy: str = "au
             rep.db_http_requests = db_counter.requests
 
     code = embed_and_store(rows, model.embed_documents,                     # 9-10
-                           lambda batch: db.table("poc_chunks").upsert(batch).execute(),
+                           store,
                            dim=dim, progress=rep, batch=BATCH, on_error=counts)
     if code:
         return code, rep
